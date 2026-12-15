@@ -81,8 +81,12 @@ jobs:
             termux/termux-docker@sha256:eb5108b5d2b1385a31a5ab9fd3de02f2f7a28c6c916992603b0f9adaca31ad14 \
             bash -euo pipefail -c '
               printf "%s\n" "deb https://packages.termux.dev/apt/termux-main stable main" > "$PREFIX/etc/apt/sources.list"
-              apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update
-              apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 install -y nodejs-lts
+              export DEBIAN_FRONTEND=noninteractive
+              apt=(apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 -o Dpkg::Options::=--force-confold)
+              "${apt[@]}" update
+              # Termux is rolling. Upgrade the libraries in the pinned image before installing current Node.
+              "${apt[@]}" -y dist-upgrade
+              "${apt[@]}" -y install nodejs-lts
               cp -r /proof "$HOME/proof"
               cd "$HOME/proof"
               mkdir -p node_modules/@openclaw/fs-safe-android-arm64
