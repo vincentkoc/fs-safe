@@ -1789,6 +1789,8 @@ jobs:
       - name: Run native suite including real Node Workers
         env:
           FS_SAFE_NATIVE_MODE: require
+          # Cargo integration fixtures run outside the checkout-scoped rustup override.
+          RUSTUP_TOOLCHAIN: stable-${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}-pc-windows-msvc
         run: pnpm test native test/permissions-windows-callback.test.ts test/windows-callback-facts.test.ts
 
       - name: Prove Windows long paths and unchanged historical reproduction

@@ -26,6 +26,7 @@ test.runIf(process.platform === "win32")("resolves real Cargo member-local flags
     const host = execFileSync("rustc", ["-vV"], { cwd: native, env, encoding: "utf8" })
       .match(/^host: (\S+)$/mu)?.[1];
     if (!host) throw new Error("Rust compiler did not report its host target");
+    console.info(`Cargo member-local flags fixture uses Rust host ${host}`);
     const { windowsNativeBuildEnv } = await import(pathToFileURL(join(scripts, "build-native.mjs")).href);
     const flags = windowsNativeBuildEnv(host, env).CARGO_ENCODED_RUSTFLAGS.split("\x1f");
     expect(flags).toContain("fs_safe_root_flags");
