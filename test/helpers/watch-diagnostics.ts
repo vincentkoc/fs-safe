@@ -1,3 +1,4 @@
+import path from "node:path";
 import { vi } from "vitest";
 import { getNativeBinding } from "../../src/native.js";
 import * as scanner from "../../src/watch-scan.js";
@@ -8,6 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 /** Bounded synthetic-fixture evidence; raw backend hints never enter public invalidations. */
 export function watchDiagnostics(selected: string, onBatch?: (batch: NativeWatchWireBatch) => void) {
+  const { dir, base } = path.parse(selected);
   let phase = "setup";
   let activity = 0;
   const start = performance.now();
@@ -32,7 +34,7 @@ export function watchDiagnostics(selected: string, onBatch?: (batch: NativeWatch
       activity++;
       onBatch?.(batch);
       add({ ...stamp(), kind: "native", ...batch });
-      for (const hint of batch.hints) if (hint.name === selected) {
+      for (const hint of batch.hints) if (hint.directory === dir && hint.name === base) {
         selectedHints.push({ ...stamp(), ...hint, flagsHex: typeof hint.flags === "number" ? `0x${hint.flags.toString(16)}` : undefined, ...latest });
         if (selectedHints.length > 64) selectedHints.shift();
       }
@@ -42,8 +44,7 @@ export function watchDiagnostics(selected: string, onBatch?: (batch: NativeWatch
   return {
     phase(value: string) { phase = value; add({ ...stamp(), kind: "phase" }); },
     invalidation(value: WatchInvalidation) { activity++; add({ ...stamp(), kind: "invalidation", value, ...latest }); },
-    async quiet(owner: WatchSubscription, observationMs = 200) {
-      const deadline = performance.now() + 5000;
+    async quiet(owner: WatchSubscription, observationMs = 200, deadline = performance.now() + 5000) {
       do {
         await owner.reconcile();
         if (performance.now() + observationMs > deadline) break;
