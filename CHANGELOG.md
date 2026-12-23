@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add rooted directory creation with `accessFrom` to preserve a source directory's owner, group, mode, and supported ACLs without replacing or changing an existing destination.
+- Accept the `utf-16le` encoding when appending text or bytes asynchronously on Bun.
 
 ## 0.29.1 - 2026-12-21
 
