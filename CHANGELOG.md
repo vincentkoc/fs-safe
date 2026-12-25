@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Accept the `utf-16le` encoding when appending text or bytes asynchronously on Bun.
+
 ## 0.32.0 - 2026-12-24
 
 - Preserve directory access on local Windows NTFS.
