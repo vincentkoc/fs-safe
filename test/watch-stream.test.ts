@@ -74,6 +74,26 @@ mac("restarts changed exclusions before a following guarded pass and narrows sel
   expect(configure.mock.calls.at(-1)?.slice(1)).toEqual([[selected], []]);
 });
 
+mac("restarts the stream when a tree anchor is replaced at the same path", async () => {
+  const directory = await tempRoot("watch-replaced-anchor-");
+  const selected = path.join(directory, "selected");
+  await fs.mkdir(selected);
+  const configure = vi.spyOn(getNativeBinding()!, "watchConfigure");
+  owner = watch(await root(directory), { mode: "events", scopes: [{ path: "selected", kind: "tree" }], onInvalidate() {} });
+  await owner.ready;
+  expect(configure.mock.calls.at(-1)?.slice(1)).toEqual([[selected], []]);
+
+  configure.mockClear();
+  await fs.rename(selected, path.join(directory, "previous"));
+  await fs.mkdir(selected);
+  await owner.reconcile();
+  expect(configure.mock.calls.at(-1)?.slice(1)).toEqual([[selected], []]);
+
+  const configurations = configure.mock.calls.length;
+  await owner.reconcile();
+  expect(configure).toHaveBeenCalledTimes(configurations);
+});
+
 mac.each([false, true])("keeps empty event scopes idle without configuring an empty stream (replacement: %s)", async replacement => {
   const directory = await tempRoot("watch-empty-stream-");
   const binding = getNativeBinding()!;
