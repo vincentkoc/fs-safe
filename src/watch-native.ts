@@ -22,10 +22,10 @@ export function watchBinding(mode: "auto" | "events" | "poll"): NativeBinding | 
 }
 export class NativeWatchBackend {
   private id: number | undefined;
-  private streamPaths: string | undefined;
+  private streamConfiguration: string | undefined;
   directories: number | undefined;
   constructor(private binding: NativeBinding, private root: RootContext, callback: (batch: NativeWatchBatch) => void, limit: number, persistent: boolean) {
-    this.streamPaths = JSON.stringify({ anchors: [], exclusions: [] });
+    this.streamConfiguration = JSON.stringify({ anchors: [], exclusions: [], anchorIdentities: [] });
     try { this.id = binding.watchRegister!(root.rootReal, limit, batch => {
       if (this.id !== undefined) callback({ overflow: batch.overflow, error: batch.error, hints: batch.hints.map(hint => ({
         directory: hint.directory, name: hint.name, event: hint.subtree ? "subtree" : hint.namelessChild ? "children" : hint.structural ? "rename" : "change",
@@ -58,10 +58,10 @@ export class NativeWatchBackend {
     if (process.platform !== "darwin") return false;
     const paths = await watchStreamPathsAsync(snapshot, scopes);
     const key = JSON.stringify(paths);
-    if (this.streamPaths === key) return false;
+    if (this.streamConfiguration === key) return false;
     try { this.binding.watchConfigure!(this.id!, paths.anchors, paths.exclusions); }
     catch (cause) { throw watchError(cause); }
-    this.streamPaths = key;
+    this.streamConfiguration = key;
     return true;
   }
   close(): void {

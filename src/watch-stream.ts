@@ -1,9 +1,10 @@
 import path from "node:path";
-import type { WatchSnapshot } from "./watch-scan.js";
+import type { DirectoryIdentity, WatchSnapshot } from "./watch-scan.js";
 import type { WatchScope } from "./watch-types.js";
 import { watchYield } from "./watch-io.js";
 
 export type WatchStreamPaths = { anchors: string[]; exclusions: string[] };
+type WatchStreamConfiguration = WatchStreamPaths & { anchorIdentities: (string | undefined)[] };
 function shallowest(paths: Iterable<string>, limit: number): string[] {
   const result: string[] = [];
   const sorted = [...new Set(paths)].sort((a, b) => a.split(path.sep).length - b.split(path.sep).length || a.localeCompare(b));
@@ -15,8 +16,8 @@ function shallowest(paths: Iterable<string>, limit: number): string[] {
   return result;
 }
 /** Canonical names come only from guarded directory observations, never backend hints. */
-export function watchStreamPaths(snapshot: WatchSnapshot, scopes: readonly WatchScope[]): WatchStreamPaths {
-  const anchors: string[] = [];
+function streamAnchorDirectories(snapshot: WatchSnapshot, scopes: readonly WatchScope[]): Map<string, DirectoryIdentity | undefined> {
+  const anchors = new Map<string, DirectoryIdentity | undefined>();
   for (const scope of scopes) {
     if (scope.kind === "entry") continue;
     let name = scope.kind === "tree" && scope.depth !== 0 ? scope.path : path.dirname(scope.path);
@@ -27,14 +28,30 @@ export function watchStreamPaths(snapshot: WatchSnapshot, scopes: readonly Watch
       name = parent === "." ? "" : parent;
     }
     const canonical = snapshot.directoryPaths?.get(name);
-    if (canonical) anchors.push(canonical);
+    if (canonical) anchors.set(canonical, snapshot.directories.get(name));
   }
-  return { anchors: shallowest(anchors, 128), exclusions: shallowest(snapshot.excludedDirectories?.values() ?? [], 8) };
+  return anchors;
+}
+
+export function watchStreamPaths(snapshot: WatchSnapshot, scopes: readonly WatchScope[]): WatchStreamPaths {
+  return {
+    anchors: shallowest(streamAnchorDirectories(snapshot, scopes).keys(), 128),
+    exclusions: shallowest(snapshot.excludedDirectories?.values() ?? [], 8),
+  };
 }
 
 /** Avoid a tree-sized sort on the host when many directories are excluded. */
-export async function watchStreamPathsAsync(snapshot: WatchSnapshot, scopes: readonly WatchScope[]): Promise<WatchStreamPaths> {
-  const result = watchStreamPaths({ ...snapshot, excludedDirectories: undefined }, scopes);
+export async function watchStreamPathsAsync(snapshot: WatchSnapshot, scopes: readonly WatchScope[]): Promise<WatchStreamConfiguration> {
+  const directories = streamAnchorDirectories(snapshot, scopes);
+  const anchors = shallowest(directories.keys(), 128);
+  const result: WatchStreamConfiguration = {
+    anchors,
+    exclusions: [],
+    anchorIdentities: anchors.map(anchor => {
+      const identity = directories.get(anchor);
+      return identity && `${identity.dev}:${identity.ino}`;
+    }),
+  };
   const checkpoint = watchYield();
   for (let n = 0; n < 8; n++) {
     let selected: string | undefined, depth = Infinity;
